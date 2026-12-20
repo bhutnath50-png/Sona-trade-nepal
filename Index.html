@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SonaTrade Nepal - Gold Demo</title>
+<meta name="theme-color" content="#B8860B">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui}
+body{background:#111;padding:14px;max-width:480px;margin:auto;color:#fff}
+h1{text-align:center;color:#FFD700;font-size:24px;margin:8px 0}
+.sub{text-align:center;color:#aaa;font-size:13px;margin-bottom:12px}
+.card{background:#1e1e1e;border-radius:14px;padding:16px;margin-bottom:12px}
+.price{font-size:42px;font-weight:900;text-align:center;margin:8px 0}
+.up{color:#2ecc71}.down{color:#e74c3c}.grey{color:#aaa}
+.row{display:flex;gap:8px}.row>*{flex:1}
+button{width:100%;padding:16px;margin:6px 0;border-radius:10px;border:none;font-size:17px;font-weight:800;cursor:pointer;color:#fff}
+.buy{background:#27ae60}.sell{background:#c0392b}.gold{background:#B8860B}.dark{background:#333}
+input,select{width:100%;padding:13px;margin:6px 0;border-radius:9px;border:1px solid #444;background:#222;color:#fff;font-size:16px}
+.bal{font-size:22px;font-weight:800;text-align:center}
+.small{text-align:center;font-size:13px;color:#aaa}
+.pos{border-bottom:1px dashed #444;padding:10px 0;font-size:14px}
+canvas{width:100%;height:140px;background:#181818;border-radius:10px}
+</style>
+</head>
+<body>
+<h1>🥇 SonaTrade Nepal</h1>
+<p class="sub">Sudhu GOLD • Demo Trading • Virtual $1,000</p>
+
+<div class="card" id="joinCard">
+<h3>👤 Age Join Koro</h3>
+<input id="uname" placeholder="Tomar naam">
+<input id="umobile" type="tel" placeholder="Mobile number">
+<button class="gold" onclick="join()">Join Koro - $1,000 Demo Pao</button>
+</div>
+
+<div id="app" style="display:none">
+<div class="card">
+<div class="small">XAUUSD • GOLD LIVE PRICE</div>
+<div class="price" id="price">----</div>
+<div class="small" id="change">Price ana hocche...</div>
+<canvas id="chart" width="440" height="140"></canvas>
+</div>
+
+<div class="card">
+<div class="row">
+<div><div class="small">Balance</div><div class="bal" id="bal">$1000.00</div></div>
+<div><div class="small">Profit / Loss</div><div class="bal" id="pnl">$0.00</div></div>
+</div>
+</div>
+
+<div class="card">
+<label class="small">Lot Size Select Koro</label>
+<select id="lot">
+<option value="0.01">0.01 Lot - Choto</option>
+<option value="0.05">0.05 Lot</option>
+<option value="0.10">0.10 Lot</option>
+<option value="0.50">0.50 Lot - Boro Risk</option>
+</select>
+<div class="row">
+<button class="sell" onclick="trade('SELL')">🔴 SELL</button>
+<button class="buy" onclick="trade('BUY')">🟢 BUY</button>
+</div>
+<p class="small">Gold uthbe mone hole BUY, nambe mone hole SELL</p>
+</div>
+
+<div class="card">
+<h3>📊 Amar Open Trade</h3>
+<div id="positions"><p class="grey">Kono trade nei</p></div>
+</div>
+
+<div class="card">
+<h3>🧾 History</h3>
+<div id="history"><p class="grey">Kono history nei</p></div>
+<button class="dark" onclick="resetDemo()">🔄 Demo Reset - Abar $1,000</button>
+</div>
+</div>
+
+<p class="small">⚠️ Eita Demo App. Virtual taka, real taka na. Trading e risk ache.</p>
+
+<script>
+let user=JSON.parse(localStorage.getItem('sonaTradeUser')||'null');
+let balance=parseFloat(localStorage.getItem('sonaTradeBal')||'1000');
+let positions=JSON.parse(localStorage.getItem('sonaTradePos')||'[]');
+let history=JSON.parse(localStorage.getItem('sonaTradeHis')||'[]');
+let price=0,lastPrice=0,prices=[];
+
+function save(){
+localStorage.setItem('sonaTradeBal',balance);
+localStorage.setItem('sonaTradePos',JSON.stringify(positions));
+localStorage.setItem('sonaTradeHis',JSON.stringify(history));
+}
+function join(){
+let n=document.getElementById('uname').value.trim();
+let m=document.getElementById('umobile').value.trim();
+if(!n||!m)return alert('Naam ar mobile dao');
+user={name:n,mobile:m};
+localStorage.setItem('sonaTradeUser',JSON.stringify(user));
+showApp();
+}
+function showApp(){
+if(!user)return;
+document.getElementById('joinCard').style.display='none';
+document.getElementById('app').style.display='block';
+render();
+}
+function pnlOf(p){
+if(!price)return 0;
+let diff=(p.type=='BUY')?(price-p.entry):(p.entry-price);
+return diff*p.lot*100;
+}
+function trade(type){
+if(!price)return alert('Price asuk, ektu wait koro');
+let lot=parseFloat(document.getElementById('lot').value);
+let spread=0.30;
+let entry=(type=='BUY')?price+spread:price-spread;
+positions.unshift({type:type,lot:lot,entry:entry,time:new Date().toLocaleTimeString()});
+save();render();
+alert(type+' hoye gelo @ '+entry.toFixed(2));
+}
+function closePos(i){
+let p=positions[i];
+let pnl=pnlOf(p);
+balance+=pnl;
+history.unshift({type:p.type,lot:p.lot,entry:p.entry,exit:price,pnl:pnl,time:new Date().toLocaleTimeString()});
+positions.splice(i,1);
+save();render();
+alert('Trade bondho. Profit/Loss: $'+pnl.toFixed(2));
+}
+function resetDemo(){
+if(!confirm('Balance abar $1,000 kore debo?'))return;
+balance=1000;positions=[];history=[];save();render();
+}
+function render(){
+let totalPnl=0;
+positions.forEach(p=>totalPnl+=pnlOf(p));
+document.getElementById('bal').innerText='$'+(balance+totalPnl).toFixed(2);
+let pnlEl=document.getElementById('pnl');
+pnlEl.innerText=(totalPnl>=0?'+$':'-$')+Math.abs(totalPnl).toFixed(2);
+pnlEl.className='bal '+(totalPnl>=0?'up':'down');
+
+let html='';
+positions.forEach(function(p,i){
+let pnl=pnlOf(p);
+html+='<div class="pos"><b class="'+(p.type=='BUY'?'up':'down')+'">'+p.type+'</b> '+p.lot+' Lot @ '+p.entry.toFixed(2)
++'<br>Profit/Loss: <b class="'+(pnl>=0?'up':'down')+'">$'+pnl.toFixed(2)+'</b> <span class="grey">'+p.time+'</span>'
++'<button class="dark" onclick="closePos('+i+')">Trade Bondho Koro</button></div>';
+});
+document.getElementById('positions').innerHTML=html||'<p class="grey">Kono trade nei</p>';
+
+let hh='';
+history.slice(0,20).forEach(function(h){
+hh+='<div class="pos"><b>'+h.type+'</b> '+h.lot+' Lot<br>'+h.entry.toFixed(2)+' → '+h.exit.toFixed(2)
++' | <b class="'+(h.pnl>=0?'up':'down')+'">$'+h.pnl.toFixed(2)+'</b></div>';
+});
+document.getElementById('history').innerHTML=hh||'<p class="grey">Kono history nei</p>';
+}
+function drawChart(){
+let c=document.getElementById('chart');if(!c||prices.length<2)return;
+let x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);
+let min=Math.min(...prices),max=Math.max(...prices);
+if(max==min){max+=1;min-=1;}
+x.beginPath();x.strokeStyle='#FFD700';x.lineWidth=3;
+prices.forEach(function(p,i){
+let px=i/(prices.length-1)*c.width;
+let py=c.height-((p-min)/(max-min))*(c.height-20)-10;
+i==0?x.moveTo(px,py):x.lineTo(px,py);
+});
+x.stroke();
+}
+async function getPrice(){
+try{
+let r=await fetch('https://api.gold-api.com/price/XAU');
+let d=await r.json();
+let newPrice=parseFloat(d.price);
+if(!newPrice)throw 0;
+lastPrice=price||newPrice;
+price=newPrice;
+}catch(e){
+if(!price)price=2650;
+lastPrice=price;
+price+=(Math.random()-0.5)*2;
+}
+prices.push(price);
+if(prices.length>40)prices.shift();
+let el=document.getElementById('price');
+el.innerText='$'+price.toFixed(2);
+el.className='price '+(price>=lastPrice?'up':'down');
+document.getElementById('change').innerText=(price>=lastPrice?'▲ Gold uthche':'▼ Gold namche')+' • '+new Date().toLocaleTimeString();
+drawChart();render();
+}
+showApp();
+getPrice();
+setInterval(getPrice,5000);
+</script>
+</body>
+</html>
